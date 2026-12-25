@@ -135,6 +135,14 @@ test("terminal works with only the on-screen buttons", async ({ page }) => {
   await inMode(page, "app");
 });
 
+test("q never drops the visitor out of the app", async ({ page }) => {
+  await openTerminal(page);
+  await page.locator("#keys").press("q");
+  await page.locator("#keys").press("ArrowDown");
+  await inMode(page, "app");
+  await expect(selected(page)).toHaveAttribute("data-row", "1");
+});
+
 test("the SSH button flies into a session on web-prod-1", async ({ page }) => {
   await page.goto("/");
   await page.locator("#go").click();
