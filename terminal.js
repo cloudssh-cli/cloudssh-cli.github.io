@@ -32,8 +32,8 @@ const wrap = (s, w) => {
 
 export function createTerminal({ screen, input, still = false }) {
   let cols = 80, rows = 24;
-  let mode = "shell";            // shell | splash | app | remote
-  let line = "", log = [];       // the shell's input line and scrollback (html)
+  let mode = "shell";            // shell (only until the app starts) | splash | app | remote
+  let line = "", log = [];       // input line and scrollback (html) of the ssh session
   let history = [], hpos = 0;
   let account, views, current, previous, overlay = null, status = "", host = null, timer = 0;
   let ran = false;
@@ -85,7 +85,7 @@ export function createTerminal({ screen, input, still = false }) {
     if (k?.t.filter) infos.push(["Filter", k.t.filter.map(([a, b]) => `${SHORT[a] || a}=${b}`).join(" ")]);
     const action = !k ? [] : k.t.key === "profiles" ? [["enter", "Use profile"]] : k.t.ec2 ? [["enter/S", "SSH session"]] : [["enter", k.t.hint]];
     const hints = [["?", "Help"], ...action, ...(k ? [["/ f s", "Open search"], ["r", "Refresh data"], ["R", "Reset defaults"]] : []),
-      ...(k && stack().length > 1 ? [["esc", "Go back"]] : []), ["1-5", "Switch view"], ["p", "Profiles"], ["d", "Dashboard"], ["q", "Quit"]];
+      ...(k && stack().length > 1 ? [["esc", "Go back"]] : []), ["1-5", "Switch view"], ["p", "Profiles"], ["d", "Dashboard"]];
     const width = Math.max(...infos.map(([a, b]) => a.length + b.length + 2));
     const columns = [];
     let used = width + 2;
@@ -145,7 +145,7 @@ export function createTerminal({ screen, input, still = false }) {
   };
 
   function dashboard(height) {
-    const list = [["d, 0", "Dashboard", "This dashboard"], ...account.tables.map((t, i) => [String(i + 1), t.label, "List and open " + t.label.toLowerCase()]), ["p", "Profiles", "Switch the sign-in profile"], ["?", "Help", "All key bindings"], ["q", "Quit", "Quit application"]];
+    const list = [["d, 0", "Dashboard", "This dashboard"], ...account.tables.map((t, i) => [String(i + 1), t.label, "List and open " + t.label.toLowerCase()]), ["p", "Profiles", "Switch the sign-in profile"], ["?", "Help", "All key bindings"]];
     const wide = cols > 78, roomy = height > 7 + list.length * 2 + 2;
     const cell = ([a, b, c], cls) => `<div class="row center" ${cls ? "" : `data-key="${a[0]}"`}>${span(cls || "mag b", fit(a, 11))}   ${span(cls || "cyan", fit(b, 22))}${wide ? "   " + span(cls || "sky", fit(c, 35)) : ""}</div>`;
     const gap = roomy ? `<div class="row"></div>` : "";
@@ -159,7 +159,7 @@ export function createTerminal({ screen, input, still = false }) {
       ["Data", [["/ f s", "search"], ["r", "refresh"], ["R", "reset search and sort"]]],
       ["Search", [["a b  a&b", "and"], ["a|b  a,b", "or"], ["!a", "not"], ["( )", "group"], ["web&(api|db)", "web and either api or db"]]],
       ["Sort: shift +", s.cols.map((c, i) => [keys[i], c]).filter(e => e[0])],
-      ["Views", [["d 0", "Dashboard"], ["-", "toggle with the previous view"], ...account.tables.map((t, i) => [String(i + 1), t.label]), ["p", "Profiles"], ["q", "Quit"]]],
+      ["Views", [["d 0", "Dashboard"], ["-", "toggle with the previous view"], ...account.tables.map((t, i) => [String(i + 1), t.label]), ["p", "Profiles"]]],
       ["Dialogs", [["tab ↑↓", "next field"], ["← →", "change a choice"], ["enter", "connect"], ["esc", "cancel"]]],
     ];
     const html = sections.map(([t, l]) => `<section><div>${span("mute", "── ")}${span("head b", t)}</div>${l.map(([a, b]) => `<div>  ${span("key b", fit(a, 13))}${span("mute", b)}</div>`).join("")}</section>`).join("");
@@ -208,7 +208,7 @@ export function createTerminal({ screen, input, still = false }) {
     // phones: only ask for the keyboard where there is something to type
     input.inputMode = wantsText() ? "text" : "none";
   }
-  const wantsText = () => mode === "shell" || mode === "remote" || (mode === "app" && (overlay ? overlay.kind === "ssh" && overlay.fields[overlay.at] === "user" : top().editing));
+  const wantsText = () => mode === "remote" || (mode === "app" && (overlay ? overlay.kind === "ssh" && overlay.fields[overlay.at] === "user" : top().editing));
 
   // ---- what keys do ----
   function start(done) {
@@ -224,6 +224,7 @@ export function createTerminal({ screen, input, still = false }) {
   }
   function connect() { const o = overlay; overlay = null; openRemote(o); }
 
+  // the pretend shell on a machine
   function run(cmd) {
     log.push(prompt() + text(line));
     const [name, ...args] = cmd.trim().split(/\s+/), say = (...l) => log.push(...l.map(x => text(x)));
@@ -231,23 +232,12 @@ export function createTerminal({ screen, input, still = false }) {
     line = "";
     if (!name) return;
     if (name === "clear") { log = []; return; }
-    if (mode === "remote") {
-      if (name === "exit" || name === "logout") { mode = "app"; log = []; status = "ssh session ended"; return; }
-      if (name === "whoami") return say(host.user || "demo");
-      if (name === "hostname") return say(host.name);
-      if (name === "echo") return say(args.join(" "));
-      if (name === "help") return say("Pretend shell on " + host.name + ". Try whoami, hostname, or exit to go back to cloudssh.");
-      return say(`${name}: this shell is only pretend; type exit to go back to cloudssh`);
-    }
-    if (name === "cloudssh") {
-      if (args.includes("--demo")) return start();
-      return say("This page has no AWS credentials, and never asks for any.", "Run cloudssh --demo to use the built-in sample data.");
-    }
-    if (name === "brew" || name === "curl") return say("That one is for your own terminal. Here, try: cloudssh --demo");
+    if (name === "exit" || name === "logout") { mode = "app"; log = []; status = "ssh session ended"; return; }
+    if (name === "whoami") return say(host.user || "demo");
+    if (name === "hostname") return say(host.name);
     if (name === "echo") return say(args.join(" "));
-    if (name === "help") return say("cloudssh --demo   browse the sample fleet and SSH into it", "clear             clear the screen");
-    if (name === "exit") return say("Nowhere to go back to. Try: cloudssh --demo");
-    say(`${name}: command not found. Try: cloudssh --demo`);
+    if (name === "help") return say("Pretend shell on " + host.name + ". Try whoami, hostname, or exit to go back to cloudssh.");
+    say(`${name}: this shell is only pretend; type exit to go back to cloudssh`);
   }
 
   function open() {
@@ -261,6 +251,7 @@ export function createTerminal({ screen, input, still = false }) {
 
   function key(k) {
     if (mode === "splash") return;
+    if (mode === "shell") { ran = true; return start(); }
     if (mode !== "app") {
       if (k === "Enter") run(line);
       else if (k === "Backspace") line = line.slice(0, -1);
@@ -295,7 +286,7 @@ export function createTerminal({ screen, input, still = false }) {
     else if (k === "p") { profiles = profileScreen(); goto("profiles"); }
     else if (k === "-") goto(previous);
     else if (k === "?") overlay = { kind: "help", back: o };
-    else if (k === "q") { mode = "shell"; log = []; line = ""; }
+    else if (k === "q") status = "q quits the real app; this one stays open";
     else if (!o) {
       const page = Math.max(1, rows - 11);
       const move = { ArrowDown: 1, j: 1, ArrowUp: -1, k: -1, PageDown: page, PageUp: -page, G: 1e6, End: 1e6, g: -1e6, Home: -1e6 }[k];
@@ -351,8 +342,8 @@ export function createTerminal({ screen, input, still = false }) {
       if (ran || mode !== "shell" || line) return;
       ran = true;
       const cmd = "cloudssh --demo";
-      if (still) { line = cmd; run(cmd); return draw(); }
-      const type = n => { if (mode !== "shell" || line !== cmd.slice(0, n)) return; if (n === cmd.length) { run(cmd); return draw(); } line += cmd[n]; draw(); timer = setTimeout(type, 45, n + 1); };
+      if (still) return start();
+      const type = n => { if (mode !== "shell" || line !== cmd.slice(0, n)) return; if (n === cmd.length) return start(); line += cmd[n]; draw(); timer = setTimeout(type, 45, n + 1); };
       timer = setTimeout(type, 350, 0);
     },
     /** Opens a session on INSTANCES[i]; exit returns to the list with that machine selected. */
