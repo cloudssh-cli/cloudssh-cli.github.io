@@ -17,6 +17,14 @@ python3 -m http.server 8000   # then open http://localhost:8000
 | `flat.js` | a still picture for browsers without WebGL2 |
 | `fonts/` | Martian Mono, under the SIL Open Font License |
 
+## Tests
+
+`tests/` opens the page in a headless Chromium at desktop and phone size and uses it the way a visitor would: the 3D scene, search, copy button, terminal and SSH flow, plus reduced motion and no WebGL2. GitHub runs it on every pull request. To run it yourself (Node 20 or newer, and Python 3):
+
+```sh
+cd tests && npm ci && npx playwright install chromium && npm test
+```
+
 ## Publishing
 
 GitHub Pages serves the `main` branch as is: whatever is merged there is live at https://cloudssh-cli.github.io/ a minute or so later. (Settings > Pages > Deploy from a branch > `main`, `/ (root)`.)
