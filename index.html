@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>cloudssh</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="A k9s-style terminal UI for AWS. Browse EC2, ECS, EKS, Auto Scaling groups and VPCs, then SSH into any instance with your own ssh. Try it with no AWS account: cloudssh --demo">
+<meta name="theme-color" content="#05030f">
+<meta property="og:title" content="cloudssh: find the server, press enter, you’re in">
+<meta property="og:description" content="A k9s-style terminal UI for browsing AWS and SSHing into it. Try it with no AWS account.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://cloudssh-cli.github.io/">
+<meta property="og:image" content="https://cloudssh-cli.github.io/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2305030f'/%3E%3Cpath d='M7 9l8 7-8 7' fill='none' stroke='%230ff' stroke-width='4'/%3E%3Cpath d='M17 24h9' stroke='%23f0f' stroke-width='4'/%3E%3C/svg%3E">
+<link rel="preload" href="fonts/martian-mono.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="space" aria-hidden="true"></canvas>
+<div id="tags" aria-hidden="true"></div>
+
+<header>
+  <a class="brand" href="#cloud">cloudssh</a>
+  <nav><a href="#terminal">Try it here</a><a href="https://github.com/cloudssh-cli/cloudssh">GitHub</a></nav>
+</header>
+
+<main>
+<section id="cloud" data-crumb="cloud">
+  <div class="stage">
+    <div class="copy">
+      <h1>Find the server.<br>Press enter.<br>You’re in.</h1>
+      <p>cloudssh is a k9s-style terminal UI for AWS. Browse EC2, ECS, EKS, Auto Scaling groups and VPCs, then log in with the ssh you already use.</p>
+      <div class="cmd"><code>brew install cloudssh-cli/tap/cloudssh</code><button data-copy="brew install cloudssh-cli/tap/cloudssh">Copy</button></div>
+      <div class="try"><div class="cmd second"><code>cloudssh --demo</code><button data-copy="cloudssh --demo">Copy</button></div>
+      <p class="note">Sample data, no AWS account needed.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="fleet" class="tall" data-crumb="fleet">
+  <div class="stage">
+    <div class="copy">
+      <h2>You’re inside the demo fleet.</h2>
+      <p>108 running sample machines in three zones, the same ones <code>cloudssh --demo</code> shows you. One rack here is one row there. <span class="gl">Pick any rack to SSH into it.</span></p>
+      <ul class="paths">
+        <li><kbd>4</kbd><span>Auto Scaling group</span><span>instances</span></li>
+        <li><kbd>2</kbd><span>ECS cluster</span><span>service</span><span>task</span><span>its host</span></li>
+        <li><kbd>3</kbd><span>EKS cluster</span><span>node group</span><span>instances</span></li>
+        <li><kbd>5</kbd><span>VPC</span><span>subnet</span><span>instances</span></li>
+      </ul>
+      <p class="note">One key opens a view. Enter goes a level deeper, down to a machine you can log in to.</p>
+    </div>
+  </div>
+</section>
+
+<section id="search" class="tall" data-crumb="search">
+  <div class="stage">
+    <div class="copy">
+      <h2>Type, and the fleet answers.</h2>
+      <label class="search"><span>/</span><input id="q" value="web" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" maxlength="60" aria-label="Search the sample fleet"><output id="count" for="q"></output></label>
+      <div class="chips" id="chips"></div>
+      <p>Search and filters share one small language. A space means and, <code>|</code> means or, <code>!</code> means not, and brackets group.</p>
+    </div>
+  </div>
+</section>
+
+<section id="ssh" class="tall" data-crumb="ssh">
+  <div class="stage middle">
+    <div class="copy">
+      <h2>It runs your ssh.</h2>
+      <p>cloudssh steps aside, hands your terminal to the real <code>ssh</code> binary, and comes back when you exit. Your <code>~/.ssh/config</code>, agent and ProxyJump keep working.</p>
+      <p>No key pair? Choose EC2 Instance Connect: cloudssh makes a throwaway key, AWS accepts it for about 60 seconds, and it is deleted when the session ends.</p>
+      <button class="go" id="go">SSH into web-prod-1</button>
+    </div>
+  </div>
+</section>
+
+<section id="terminal" data-crumb="terminal">
+  <div class="copy">
+    <h2>Your turn.</h2>
+    <p>This is a browser simulation of the app, on the same sample data. Nothing you type leaves the page.</p>
+  </div>
+  <div class="tty">
+    <input id="keys" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Terminal. Type here; press ? for the list of keys.">
+    <div id="screen"></div>
+  </div>
+  <div class="keys" id="pad" role="group" aria-label="Terminal keys"></div>
+</section>
+
+<section id="install" data-crumb="install">
+  <h2>Install it</h2>
+  <div class="ways">
+    <div><h3>Homebrew</h3><div class="cmd"><code>brew install cloudssh-cli/tap/cloudssh</code><button data-copy="brew install cloudssh-cli/tap/cloudssh">Copy</button></div></div>
+    <div><h3>Install script</h3><div class="cmd"><code>curl -fsSL https://raw.githubusercontent.com/cloudssh-cli/cloudssh/main/scripts/install.sh | sh</code><button data-copy="curl -fsSL https://raw.githubusercontent.com/cloudssh-cli/cloudssh/main/scripts/install.sh | sh">Copy</button></div></div>
+  </div>
+  <dl>
+    <div><dt>AWS access</dt><dd>Read-only. The <a href="https://github.com/cloudssh-cli/cloudssh/blob/main/docs/iam.md">exact IAM policy</a> is in the docs. Instance Connect needs one extra permission.</dd></div>
+    <div><dt>Sign-in</dt><dd>The standard AWS credential chain: profiles, SSO, environment keys or an instance role. Press <kbd>p</kbd> to switch profile.</dd></div>
+    <div><dt>Runs on</dt><dd>macOS and Linux, amd64 and arm64. On Windows, use WSL.</dd></div>
+    <div><dt>Downloads</dt><dd>Checksums are signed with cosign, and every archive has an SBOM. Homebrew and the script verify checksums for you.</dd></div>
+    <div><dt>License</dt><dd>MIT. Written in Go, and <a href="https://github.com/cloudssh-cli/cloudssh">open on GitHub</a>.</dd></div>
+    <div><dt>Not there yet</dt><dd>AWS is the only cloud today; others are on the roadmap. Connecting through SSM Session Manager is in the 0.3.0 <a href="https://github.com/cloudssh-cli/cloudssh/releases">release candidate</a>, not in Homebrew.</dd></div>
+  </dl>
+  <footer><a href="https://github.com/cloudssh-cli/cloudssh">Source</a><a href="https://github.com/cloudssh-cli/cloudssh/releases">Releases</a><a href="https://github.com/cloudssh-cli/cloudssh/issues">Issues</a><a href="https://github.com/cloudssh-cli/cloudssh/blob/main/CONTRIBUTING.md">Contribute</a></footer>
+</section>
+</main>
+
+<div class="bar" id="bar">
+  <nav id="crumbs" aria-label="Sections"></nav>
+  <button data-copy="brew install cloudssh-cli/tap/cloudssh" aria-label="Copy the install command"><span class="long">brew install cloudssh-cli/tap/cloudssh</span><span class="short">brew install command</span><b>Copy</b></button>
+</div>
+<script type="module" src="main.js"></script>
+</body>
+</html>
