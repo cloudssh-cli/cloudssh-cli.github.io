@@ -129,14 +129,51 @@ function label(s) {
 }
 const busy = t => t.closest("a,button,input,label,.tty,.keys,.bar,#install,.copy > *");
 const pickable = () => { const s = space?.state.stop; return s > .6 && s < 2.45 && !jumping; };
+// The ring of racks can be grabbed: sideways turns it, and with a mouse up and down tilts the view.
+// On touch screens only sideways swipes arrive here (touch-action in style.css); the rest scrolls the page.
+const grabbable = () => { const s = space?.state.stop; return s > .6 && !jumping && s < (q.value.trim() ? 1.5 : 2.4); };
+let grab = null, dragged = false;
+function grabStart(e) {
+  dragged = false;
+  if (!e.isPrimary || e.button || busy(e.target) || !grabbable()) return;
+  grab = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, v: 0 };
+  space.state.fling = 0;
+}
+function grabMove(e) {
+  if (!grab || e.pointerId !== grab.id) return false;
+  const dx = e.clientX - grab.x, dy = e.clientY - grab.y;
+  if (!dragged) {
+    if (Math.hypot(dx, dy) < 6) return false;         // still a click
+    dragged = space.state.held = true;
+    hover = null; space.setHover(-1); space.state.mouseOn = 0;
+    document.body.classList.add("grabbing");
+  }
+  const a = space.drag(dx, e.pointerType === "mouse" ? dy : 0), dt = Math.max(1, e.timeStamp - grab.t) / 1000;
+  grab.v += (a / dt - grab.v) * Math.min(1, dt * 25);
+  grab.x = e.clientX; grab.y = e.clientY; grab.t = e.timeStamp;
+  poke();
+  return true;
+}
+function grabEnd(e) {
+  if (!grab || (e.pointerId !== undefined && e.pointerId !== grab.id)) return;
+  if (dragged && !still && e.timeStamp - grab.t < 90) space.state.fling = Math.max(-3, Math.min(3, grab.v));   // let go while moving
+  space.state.held = false; grab = null;
+  document.body.classList.remove("grabbing");
+}
 if (space) {
+  addEventListener("pointerdown", grabStart);
+  addEventListener("mousedown", e => { if (grab) e.preventDefault(); });   // no text selection while dragging
+  addEventListener("pointerup", grabEnd);
+  addEventListener("pointercancel", grabEnd);
+  addEventListener("blur", grabEnd);
   addEventListener("pointermove", e => {
+    if (grabMove(e)) return;
     space.state.mouse = [e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2];
     space.state.mouseOn = 1;
     if (e.pointerType !== "mouse") return;
     hover = pickable() && !busy(e.target) ? space.pick(e.clientX, e.clientY) : null;
     space.setHover(hover ? hover.i : -1);
-    document.body.style.cursor = hover ? "pointer" : "";
+    document.body.style.cursor = hover ? "pointer" : grabbable() && !busy(e.target) ? "grab" : "";
     poke();
   }, { passive: true });
   const leave = () => { space.state.mouseOn = 0; hover = null; space.setHover(-1); };
@@ -144,6 +181,7 @@ if (space) {
   addEventListener("pointerup", e => { if (e.pointerType !== "mouse") leave(); });
   addEventListener("pointercancel", leave);
   addEventListener("click", e => {
+    if (dragged) { dragged = false; return; }             // the end of a drag, not a click
     if (busy(e.target)) return;
     if (pickable()) { const o = space.pick(e.clientX, e.clientY); if (o) ssh(o.i); }
     else if (space.state.stop < .5 && !still) space.flash(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2);

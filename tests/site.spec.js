@@ -168,6 +168,23 @@ test.describe("with reduced motion", () => {
     await checkSession(page, name);
   });
 
+  test("dragging the fleet turns it and does not open a session", async ({ page, isMobile }) => {
+    test.skip(isMobile, "drags with a mouse");
+    await page.goto("/");
+    await jump(page, "fleet");
+    const tag = page.locator('#tags div[style*="opacity: 1"]').first();
+    await expect(tag).toBeVisible();
+    const box = await tag.boundingBox(), x = box.x + box.width / 2, y = box.y + box.height + 14;
+    const before = await page.locator("#tags").innerHTML();
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x - 120, y, { steps: 6 });
+    await page.mouse.up();
+    await page.mouse.move(5, 400);
+    await expect.poll(() => page.locator("#tags").innerHTML()).not.toBe(before);
+    await expect(screen(page)).not.toHaveAttribute("data-mode", "remote");
+  });
+
   test("the page and its terminal still work", async ({ page }) => {
     await openTerminal(page);
     await page.locator("#go").click();
