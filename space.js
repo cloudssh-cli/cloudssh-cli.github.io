@@ -298,9 +298,10 @@ export function createSpace(canvas, machines, { still = false } = {}) {
     const k = zones.indexOf(m[3]);
     return { m, i, ring: k, angle: seen[k]++ / perZone[k] * Math.PI * 2 + k * .06, x: 0, y: 0, z: 0, s: 1, yaw: 0, heat: 0, dim: 0, sx: 0, sy: 0, vis: false };
   });
+  let turned = 0;                       // how far the ring turned since the last frame
   let matches = null, hover = -1;       // matches: Set of indexes while searching, or null
 
-  const state = { stop: 0, warp: 0, travel: 0, mouse: [9, 9], mouseOn: 0, mx: 0, my: 0, bolt: [0, 0, 0, 0], nextBolt: 1.2 };
+  const state = { stop: 0, warp: 0, travel: 0, spin: 1.4, fling: 0, held: false, tilt: 0, mouse: [9, 9], mouseOn: 0, mx: 0, my: 0, bolt: [0, 0, 0, 0], nextBolt: 1.2 };
   let time = 40, view, proj, shift = [0, 0], aspect = 1, first = true;
 
   function place(dt, stop) {
@@ -311,10 +312,12 @@ export function createSpace(canvas, machines, { still = false } = {}) {
     const cols = list.length === 4 ? 2 : Math.max(1, Math.ceil(Math.sqrt(list.length * (boxW / gapX) / (boxH / 3))));
     const rows = Math.ceil(list.length / cols), fit = Math.min(1.5, boxW / (cols * gapX), boxH / (rows * 3));
     const spread = mix(.32, 1, smooth(.05, .7, stop)), k = first || still ? 1 : 1 - Math.exp(-dt * 5.5);
+    const tc = Math.cos(turned), ts = Math.sin(turned);
     let n = 0;
     for (const o of items) {
       const on = list.length && matches.has(o.i);
-      const a = o.angle + time * .035;
+      const a = o.angle + state.spin;
+      if (!on) { [o.x, o.z] = [o.x * tc - o.z * ts, o.x * ts + o.z * tc]; o.yaw -= turned; }   // turn with the hand, no lag
       let x = Math.sin(a) * RING * spread, y = (1 - o.ring) * 3.9 * spread + Math.sin(time * .6 + o.i) * .12, z = -Math.cos(a) * RING * spread, s = 1, yaw = -a;
       if (!on) z = mix(z, -9 - Math.abs(z) * .6, search);      // clear the view to the matches
       if (on) {
@@ -343,9 +346,14 @@ export function createSpace(canvas, machines, { still = false } = {}) {
   };
   const key = (list, s) => { const i = clamp(Math.floor(s), 0, list.length - 1), j = Math.min(i + 1, list.length - 1), f = s - i; return list[i].map((v, k) => mix(v, list[j][k], f)); };
 
+  let lastSpin = state.spin;
   function frame(dt) {
     time += dt; state.travel = (state.travel + dt * (.05 + state.warp * .55)) % 1;
     const s = clamp(state.stop, 0, 5), wide = aspect > 1;
+    // the ring drifts by itself, follows the hand while held, and glides on when let go
+    if (!state.held) { state.fling *= Math.exp(-dt * 1.9); state.spin += (state.fling + .035) * dt; }
+    turned = state.spin - lastSpin; lastSpin = state.spin;
+    if (!state.held && Math.abs(s - 1) > .6) state.tilt *= Math.exp(-dt * 3);
     resize(); aspect = W / H;
     state.mx += ((state.mouseOn ? state.mouse[0] : 0) - state.mx) * Math.min(1, dt * 3);
     state.my += ((state.mouseOn ? state.mouse[1] : 0) - state.my) * Math.min(1, dt * 3);
@@ -354,7 +362,7 @@ export function createSpace(canvas, machines, { still = false } = {}) {
 
     // camera
     const eye = key(KEYS.eye, s), look = key(KEYS.look, s), pull = wide ? 1 : 1 + .75 * (1 - smooth(.1, .8, s));
-    eye[0] += state.mx * (s < 1 ? 5 : 1.6) + Math.sin(time * .2) * (s < 1 ? 2.2 : .5); eye[1] += state.my * (s < 1 ? 2.5 : 1); eye[2] *= pull;
+    eye[0] += state.mx * (s < 1 ? 5 : 1.6) + Math.sin(time * .2) * (s < 1 ? 2.2 : .5); eye[1] += state.my * (s < 1 ? 2.5 : 1) + state.tilt * smooth(.4, 1, s) * (1 - smooth(1.2, 1.7, s)); eye[2] *= pull;
     const fov = (wide ? mix(47, 62, smooth(.3, 1, s)) : mix(46, 78, smooth(.3, 1, s))) + state.warp * 45;
     proj = perspective(fov * Math.PI / 180, aspect, .3, 260);
     view = lookAt(eye, look, state.warp * .5 + Math.sin(time * .13) * .015);
@@ -428,6 +436,12 @@ export function createSpace(canvas, machines, { still = false } = {}) {
     get lost() { return gl.isContextLost(); },
     setMatches(set) { matches = set; },
     setHover(i) { hover = i; },
+    /** Turns the ring by a drag of dx, dy pixels, so that the far racks stay under the pointer. Returns the angle. */
+    drag(dx, dy) {
+      const perUnit = proj[5] * canvas.clientHeight / 2 / (RING + 11.5), a = dx / perUnit / RING;
+      state.spin += a; state.tilt = clamp(state.tilt + dy * .012, -5, 5);
+      return a;
+    },
     pick(x, y) {
       let best = null, d = Infinity;
       for (const o of items) {

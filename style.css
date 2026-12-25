@@ -30,6 +30,8 @@ section { position: relative; padding-inline: var(--pad); }
 .tall { height: 210vh; height: 210svh; }
 .stage { min-height: 100vh; min-height: 100svh; display: flex; align-items: center; padding-block: 72px calc(var(--bar) + 16px); pointer-events: none; }
 .tall .stage { position: sticky; top: 0; }
+#fleet, #search { touch-action: pan-y pinch-zoom; }
+.grabbing, .grabbing * { cursor: grabbing !important; user-select: none; -webkit-user-select: none; }
 .stage .copy > * { pointer-events: auto; }
 .copy { display: grid; gap: 20px; justify-items: start; width: min(100%, 640px); }
 .stage p { text-shadow: 0 0 18px #05030f, 0 0 4px #05030f; }
